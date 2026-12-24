@@ -1,30 +1,29 @@
 # KietPass
 
-KietPass is a small Windows tray app that watches one Wi-Fi network and submits your saved credentials when it detects a captive portal.
+KietPass is a small Windows tray app that watches saved Wi-Fi networks and signs in to the KIET captive portal when needed.
 
 ## Download
 
-Download **KietPass.exe** from the [latest GitHub release](../../releases/latest). It is a self-contained Windows x64 app, so you do not need to install .NET.
-
-Windows may show a SmartScreen warning because this app is not code-signed. Only download the executable from this project's GitHub Releases page.
+Download **KietPass.exe** from the [latest release](../../releases/latest). It is a self-contained Windows x64 app; .NET does not need to be installed. Windows may show a SmartScreen warning because the app is not code-signed.
 
 ## Set up
 
 1. Run `KietPass.exe`.
-2. Enter your exact Wi-Fi SSID, hostel ID, and password.
-3. Leave the provided portal URL or replace it with your hostel's login page.
-4. Select **Start with Windows** if you want KietPass to launch automatically.
-5. Save the profile. Closing the window keeps the app in the system tray; use its tray menu to exit.
+2. Add a profile for each Wi-Fi network: enter its exact SSID, your **Username**, and password.
+3. Keep **Sign in automatically** and **Launch KietPass when I sign in to Windows** enabled if you want hands-off reconnects.
+4. Click **Save profile**. Close the window to keep KietPass running in the system tray.
 
-The password is encrypted with Windows DPAPI for the current Windows user. KietPass checks every 30 seconds and only attempts to log in on the configured SSID.
+The KIET portal address is built into the app: `http://172.16.16.16:8090/httpclient.html`. Passwords are protected with Windows DPAPI for the current Windows account.
+
+KietPass checks connectivity every 30 seconds. It only submits credentials when the current SSID matches a saved profile and Windows reports that a captive portal is blocking access. Use **Check Wi-Fi now** in the app or tray menu for an immediate check.
 
 ## Portal support
 
-KietPass checks Windows' connectivity-test redirect and falls back to the configured URL. It can submit standard HTML forms with common username and password field names. Some portals require custom fields, JavaScript, or a different sign-in flow and may need an adapter before they work.
+KietPass uses the KIET portal's `login.xml` sign-in request. If the portal asks for an extra verification step, sign in through the browser once. The app will show the portal's response when it rejects credentials or requires attention.
 
 ## Build from source
 
-Install the .NET 8 SDK on Windows, then run:
+Install the .NET 8 SDK on Windows and run:
 
 ```powershell
 dotnet run
@@ -36,6 +35,4 @@ To publish a standalone executable locally:
 dotnet publish KietPass.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true --output publish
 ```
 
-## Release a new version
-
-Push a version tag such as `v1.0.0`. GitHub Actions builds `KietPass.exe` on Windows and attaches it to a GitHub Release. The source repository must have Actions enabled and allow the workflow's default token to create releases.
+Push a version tag such as `v0.2.0` to build and attach `KietPass.exe` to a GitHub Release through Actions.
