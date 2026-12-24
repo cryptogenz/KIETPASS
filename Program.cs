@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -25,7 +26,7 @@ sealed class Profile
     public string Ssid { get; set; } = "";
     public string Username { get; set; } = "";
     public string Password { get; set; } = "";
-    public override string ToString() => string.IsNullOrWhiteSpace(Ssid) ? "New profile" : $"{Ssid}  ·  {Username}";
+    public override string ToString() => string.IsNullOrWhiteSpace(Ssid) ? "New profile" : $"{Ssid}  /  {Username}";
 }
 
 sealed class AppSettings
@@ -34,6 +35,39 @@ sealed class AppSettings
     public string? SelectedProfileId { get; set; }
     public bool AutoStart { get; set; } = true;
     public bool AutoLogin { get; set; } = true;
+}
+
+sealed class RoundedPanel : Panel
+{
+    public int Radius { get; set; } = 12;
+    public Color BorderColor { get; set; } = Color.Transparent;
+    protected override void OnResize(EventArgs eventargs)
+    {
+        base.OnResize(eventargs);
+        if (Width < 2 || Height < 2) return;
+        using var path = MakePath(new Rectangle(0, 0, Width - 1, Height - 1), Radius);
+        Region = new Region(path);
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (BorderColor == Color.Transparent || Width < 2 || Height < 2) return;
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = MakePath(new Rectangle(0, 0, Width - 1, Height - 1), Radius);
+        using var pen = new Pen(BorderColor, 1);
+        e.Graphics.DrawPath(pen, path);
+    }
+    static GraphicsPath MakePath(Rectangle bounds, int radius)
+    {
+        int d = Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height));
+        var path = new GraphicsPath();
+        path.AddArc(bounds.Left, bounds.Top, d, d, 180, 90);
+        path.AddArc(bounds.Right - d, bounds.Top, d, d, 270, 90);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.Left, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
 }
 
 sealed class MainForm : Form
@@ -109,21 +143,20 @@ sealed class MainForm : Form
         var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Page };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 54));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var mark = new Label { Text = "K", TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = Color.White, BackColor = Blue, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 13, 18) };
+        var mark = new RoundedPanel { Radius = 14, BackColor = Blue, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 13, 18) };
+        mark.Controls.Add(new Label { Text = "K", TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 20, FontStyle.Bold), ForeColor = Color.White, BackColor = Color.Transparent, Dock = DockStyle.Fill });
         var brand = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Page, Margin = new Padding(0) };
         brand.Controls.Add(new Label { Text = "KietPass", Font = new Font("Segoe UI", 23, FontStyle.Bold), ForeColor = Ink, AutoSize = true, Margin = new Padding(0, 0, 0, 0) });
         brand.Controls.Add(new Label { Text = "Your Wi-Fi, signed in automatically.", Font = new Font("Segoe UI", 10), ForeColor = Muted, AutoSize = true, Margin = new Padding(2, 0, 0, 0) });
         header.Controls.Add(mark, 0, 0); header.Controls.Add(brand, 1, 0); root.Controls.Add(header, 0, 0);
 
-        var status = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16), Margin = new Padding(0, 0, 0, 14) };
-        status.Paint += (_, e) => ControlPaint.DrawBorder(e.Graphics, status.ClientRectangle, Line, ButtonBorderStyle.Solid);
+        var status = new RoundedPanel { Radius = 14, Dock = DockStyle.Fill, BackColor = Color.FromArgb(235, 243, 253), Padding = new Padding(16), Margin = new Padding(0, 0, 0, 14), BorderColor = Color.FromArgb(221, 232, 247) };
         statusDot.BackColor = Color.FromArgb(158, 170, 186); statusDot.Size = new Size(10, 10); statusDot.Location = new Point(18, 20);
         statusTitle.Text = "Ready to connect"; statusTitle.Font = new Font("Segoe UI", 10, FontStyle.Bold); statusTitle.ForeColor = Ink; statusTitle.AutoSize = true; statusTitle.Location = new Point(38, 13);
         statusDetail.Text = "Add a Wi-Fi profile to get started."; statusDetail.Font = new Font("Segoe UI", 9); statusDetail.ForeColor = Muted; statusDetail.AutoSize = true; statusDetail.MaximumSize = new Size(585, 42); statusDetail.Location = new Point(38, 39);
         status.Controls.Add(statusDot); status.Controls.Add(statusTitle); status.Controls.Add(statusDetail); root.Controls.Add(status, 0, 1);
 
-        var surface = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(20), Margin = new Padding(0) };
-        surface.Paint += (_, e) => ControlPaint.DrawBorder(e.Graphics, surface.ClientRectangle, Line, ButtonBorderStyle.Solid);
+        var surface = new RoundedPanel { Radius = 16, Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(20), Margin = new Padding(0), BorderColor = Line };
         var form = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 10, BackColor = Color.White, Padding = new Padding(2, 0, 2, 0) };
         form.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
         form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -141,7 +174,7 @@ sealed class MainForm : Form
         form.Controls.Add(title, 0, 0); profileHint.Text = "Credentials stay on this PC"; profileHint.Font = new Font("Segoe UI", 9); profileHint.ForeColor = Muted; profileHint.Dock = DockStyle.Fill; profileHint.TextAlign = ContentAlignment.MiddleRight; form.Controls.Add(profileHint, 1, 0);
 
         var profileRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = new Padding(0, 2, 0, 2) };
-        StyleInput(profilePicker); profilePicker.Width = 340; profilePicker.SelectedIndexChanged += (_, _) =>
+        StyleInput(profilePicker); profilePicker.FlatStyle = FlatStyle.Flat; profilePicker.Width = 340; profilePicker.SelectedIndexChanged += (_, _) =>
         {
             if (loading) return;
             if (dirty && MessageBox.Show(this, "Discard the edits to this profile?", "Unsaved profile changes", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
@@ -187,11 +220,22 @@ sealed class MainForm : Form
         StyleInput(box); box.UseSystemPasswordChar = secret; box.PlaceholderText = placeholder; box.Dock = DockStyle.Fill; box.Margin = new Padding(0, 4, 0, 4);
         form.Controls.Add(name, 0, row); form.Controls.Add(box, 1, row);
     }
-    static void StyleInput(Control control) { control.Font = new Font("Segoe UI", 10); control.BackColor = Color.White; control.ForeColor = Ink; control.Margin = new Padding(0, 3, 7, 3); }
+    static void StyleInput(Control control)
+    {
+        control.Font = new Font("Segoe UI", 10);
+        control.BackColor = Color.White;
+        control.ForeColor = Ink;
+        control.Margin = new Padding(0, 3, 7, 3);
+        if (control is TextBox box) box.BorderStyle = BorderStyle.FixedSingle;
+    }
     static Button SmallButton(string text, bool primary)
     {
         var b = new Button { Text = text, AutoSize = false, Width = primary ? 128 : 110, Height = 34, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9, FontStyle.Bold), BackColor = primary ? Blue : Color.White, ForeColor = primary ? Color.White : Ink, Margin = new Padding(6, 4, 0, 0), Cursor = Cursors.Hand };
-        b.FlatAppearance.BorderColor = primary ? Blue : Line; b.FlatAppearance.BorderSize = 1; return b;
+        b.FlatAppearance.BorderColor = primary ? Blue : Line;
+        b.FlatAppearance.BorderSize = 1;
+        b.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(22, 88, 180) : Color.FromArgb(242, 246, 251);
+        b.FlatAppearance.MouseDownBackColor = primary ? Color.FromArgb(17, 72, 150) : Color.FromArgb(232, 238, 246);
+        return b;
     }
 
     void LoadSettings()
