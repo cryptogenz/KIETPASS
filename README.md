@@ -17,6 +17,8 @@ The KIET portal address is built into the app: `http://172.16.16.16:8090/httpcli
 
 KietPass checks connectivity every 30 seconds. It only submits credentials when the current SSID matches a saved profile and Windows reports that a captive portal is blocking access. Use **Check Wi-Fi now** in the app or tray menu for an immediate check.
 
+The network dashboard shows signal strength and Wi-Fi link details. **Reconnects this session** counts successful portal sign-ins since KietPass was opened and resets when the app exits. The dashboard adapts its layout to the available window size.
+
 ## Portal support
 
 KietPass uses the KIET portal's `login.xml` sign-in request. If the portal asks for an extra verification step, sign in through the browser once. The app will show the portal's response when it rejects credentials or requires attention.
@@ -35,4 +37,4 @@ To publish a standalone executable locally:
 dotnet publish KietPass.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true --output publish
 ```
 
-Push a version tag such as `v0.2.0` to build and attach `KietPass.exe` to a GitHub Release through Actions.
+Push a version tag such as `v0.5.0` to build and attach `KietPass.exe` to a GitHub Release through Actions.

@@ -897,6 +897,7 @@ sealed class MainForm : Form
     readonly Label valRadio = new() { AutoSize = true };
     readonly Label valSecurity = new() { AutoSize = true };
     readonly Label valBssid = new() { AutoSize = true };
+    readonly Label valReconnects = new() { AutoSize = true };
 
     readonly NotifyIcon tray;
     readonly System.Windows.Forms.Timer timer = new() { Interval = 30000 };
@@ -906,6 +907,8 @@ sealed class MainForm : Form
     readonly List<CardPanel> metricTiles = new();
 
     TableLayoutPanel? rootPanel, headerPanel, actionsNetworkPanel, actionsProfilePanel;
+    Panel? rootHost;
+    TableLayoutPanel? metricGrid;
     FlowLayoutPanel? brandPanel;
     CardPanel? badgeCard, tabBarCard, networkTabView, profilesTabView;
     TabPillButton? tabNetworkBtn, tabAddBtn;
@@ -922,6 +925,7 @@ sealed class MainForm : Form
     WifiInfo currentWifi = WifiInfo.Disconnected;
     bool busy, loading, dirty;
     int activeTab;
+    int reconnectCount;
     string? displayedProfileId;
 
     public MainForm()
@@ -980,7 +984,7 @@ sealed class MainForm : Form
     {
         var root = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Anchor = AnchorStyles.None,
             ColumnCount = 1,
             RowCount = 5,
             Padding = new Padding(20, 16, 20, 12),
@@ -992,7 +996,10 @@ sealed class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
-        Controls.Add(root);
+        rootHost = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Page };
+        rootHost.Controls.Add(root);
+        Controls.Add(rootHost);
+        rootHost.SizeChanged += (_, _) => LayoutResponsiveRoot();
 
         var header = new TableLayoutPanel
         {
@@ -1103,6 +1110,7 @@ sealed class MainForm : Form
         profilesTabView = BuildProfilesTab();
         contentHost.Controls.Add(networkTabView);
         contentHost.Controls.Add(profilesTabView);
+        networkTabView.SizeChanged += (_, _) => ConfigureMetricGrid();
         root.Controls.Add(contentHost, 0, 2);
 
         var footerActionsHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = new Padding(0, 8, 0, 0) };
@@ -1141,6 +1149,41 @@ sealed class MainForm : Form
         root.Controls.Add(footer, 0, 4);
 
         SetStatus(StatusKind.Idle, "Ready to connect", "Checking Wi-Fi interface…");
+        LayoutResponsiveRoot();
+    }
+
+    void LayoutResponsiveRoot()
+    {
+        if (rootHost is null || rootPanel is null) return;
+        int width = Math.Min(rootHost.ClientSize.Width, 1120);
+        int height = Math.Min(rootHost.ClientSize.Height, 800);
+        rootPanel.SetBounds((rootHost.ClientSize.Width - width) / 2, (rootHost.ClientSize.Height - height) / 2, width, height);
+        ConfigureMetricGrid();
+    }
+
+    void ConfigureMetricGrid()
+    {
+        if (metricGrid is null || networkTabView is null) return;
+        int columns = networkTabView.ClientSize.Width >= 760 ? 3 : 2;
+        if (metricGrid.ColumnCount == columns && metricGrid.Controls.Count == metricTiles.Count) return;
+
+        metricGrid.SuspendLayout();
+        metricGrid.Controls.Clear();
+        metricGrid.ColumnStyles.Clear();
+        metricGrid.RowStyles.Clear();
+        metricGrid.ColumnCount = columns;
+        int rows = (metricTiles.Count + columns - 1) / columns;
+        metricGrid.RowCount = rows;
+        for (int col = 0; col < columns; col++) metricGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / columns));
+        for (int row = 0; row < rows; row++) metricGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows));
+        for (int i = 0; i < metricTiles.Count; i++)
+        {
+            int col = i % columns;
+            int row = i / columns;
+            metricTiles[i].Margin = new Padding(col == 0 ? 0 : 4, row == 0 ? 0 : 4, col == columns - 1 ? 0 : 4, row == rows - 1 ? 0 : 4);
+            metricGrid.Controls.Add(metricTiles[i], col, row);
+        }
+        metricGrid.ResumeLayout(true);
     }
 
     CardPanel BuildNetworkTab()
@@ -1249,22 +1292,23 @@ sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 3,
+            RowCount = 4,
             BackColor = UiTheme.Card,
             Margin = new Padding(0)
         };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33f));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33f));
-        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 33.34f));
+        for (int i = 0; i < 4; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 25f));
 
-        grid.Controls.Add(MakeMetricTile("Download link", valDownload, new Padding(0, 0, 5, 6)), 0, 0);
-        grid.Controls.Add(MakeMetricTile("Upload link", valUpload, new Padding(5, 0, 0, 6)), 1, 0);
+        grid.Controls.Add(MakeMetricTile("Receive link rate", valDownload, new Padding(0, 0, 5, 6)), 0, 0);
+        grid.Controls.Add(MakeMetricTile("Transmit link rate", valUpload, new Padding(5, 0, 0, 6)), 1, 0);
         grid.Controls.Add(MakeMetricTile("Band / Channel", valBandChannel, new Padding(0, 3, 5, 6)), 0, 1);
         grid.Controls.Add(MakeMetricTile("Radio standard", valRadio, new Padding(5, 3, 0, 6)), 1, 1);
         grid.Controls.Add(MakeMetricTile("Security", valSecurity, new Padding(0, 3, 5, 0)), 0, 2);
         grid.Controls.Add(MakeMetricTile("AP BSSID", valBssid, new Padding(5, 3, 0, 0)), 1, 2);
+        grid.Controls.Add(MakeMetricTile("Reconnects this session", valReconnects, new Padding(0, 3, 5, 0)), 0, 3);
+        valReconnects.Text = "0";
+        metricGrid = grid;
         layout.Controls.Add(grid, 0, 3);
 
         layout.Controls.Add(MakeDivider(), 0, 4);
@@ -1811,7 +1855,11 @@ sealed class MainForm : Form
                 await Task.Delay(1200);
                 var stillCaptive = await FindCaptivePortal();
                 if (stillCaptive is null)
+                {
+                    reconnectCount++;
+                    valReconnects.Text = reconnectCount.ToString();
                     SetStatus(StatusKind.Online, "You’re online", $"Signed in to {info.Ssid}.");
+                }
                 else
                     SetStatus(StatusKind.Error, "Portal needs attention", result.Message ?? "The portal did not accept the sign-in. Check your credentials.");
             }
